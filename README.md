@@ -508,6 +508,10 @@ handle:
   `insert_contact_group` (`program/js/app.js`) empties the webmail's own list of groups when the list has no `length`,
   which a list of groups by key never has. The step that puts a contact in a group reads the address book again first.
 
+## Sponsor
+
+Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
