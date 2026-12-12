@@ -1,6 +1,6 @@
 {
   "name": "@webship-js/roundcube-steps",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Cucumber step definitions for Roundcube webmail, a plugin for webship-js (Playwright and Cucumber): the login, the mail list and a message, writing, replying and sending, folders, the address book and its groups, and the settings (identities, responses, preferences).",
   "main": "tests/step-definitions/roundcube-defaults.js",
   "files": [
