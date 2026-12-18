@@ -4,6 +4,10 @@
 
 [![Test](https://github.com/webship/roundcube-steps/actions/workflows/test.yml/badge.svg)](https://github.com/webship/roundcube-steps/actions/workflows/test.yml)
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship-js/roundcube-steps) · [GitHub](https://github.com/webship/roundcube-steps) · [Issues](https://github.com/webship/roundcube-steps/issues) · [Releases](https://github.com/webship/roundcube-steps/releases) · [Docs](https://webship.co/docs/webship-js/2.0.x/roundcube-step-definitions) · [Webship-js](https://webship.co/docs/webship-js/2.0.x)
+<!-- links:end -->
+
 Cucumber step definitions for testing webmail built with Roundcube, with
 [webship-js](https://webship.co/docs/webship-js/2.0.x), a BDD browser automation harness built on Playwright and
 Cucumber-js.
@@ -230,10 +234,14 @@ Not tested:
 ## Install
 
 ```bash
-npm install --save-dev @webship-js/roundcube-steps
+npm install --save-dev webship-js @webship-js/roundcube-steps
 ```
 
 List the pack's step files in `cucumber.js` after webship-js's.
+
+Then add its steps to `cucumber.js`, after those of webship-js, as in [From nothing to a green run](#from-nothing-to-a-green-run).
+
+In the [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x) (container-based, DDEV by default), the [`@webship.co/workspace-roundcube`](https://webship.co/docs/webship-workspace/1.0.x/plugins/roundcube) plugin builds a site and wires this pack into its tests: see [its Install section](https://github.com/webship/workspace-roundcube#install).
 
 ## What is included
 
@@ -270,6 +278,17 @@ own steps (`I should see "..."`, `I follow "..."`).
   counts of the pack's CI say so).
 - **Failures say what was found.** `The message list shows no "Webship weekly report". It shows "Lunch on Friday", …`,
   with a hint on where to look.
+
+## Users and roles
+
+The accounts this suite signs in as, each with a real role of Roundcube (the build makes them with its own tools).
+
+| User | Role in Roundcube | What they can do |
+| --- | --- | --- |
+| `alice` | mailbox | Reads and sends mail |
+| `bob` | mailbox | Second mailbox |
+
+Roles as Roundcube documents them: https://github.com/roundcube/roundcubemail/wiki/FAQ
 
 ## Accounts
 
