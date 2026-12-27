@@ -6,7 +6,7 @@
 // in its inbox (deleted for good), with the addresses the sending collected; a draft it saved, the same way.
 
 const { When, Then } = require('@cucumber/cucumber');
-const { friendly } = require('webship-js/tests/step-definitions/webship');
+const { friendly, ifShown } = require('webship-js/tests/step-definitions/webship');
 const h = require('./roundcube-helpers');
 
 /** The compose screen's recipients of a field (to, cc, bcc), its subject and its text. */
@@ -293,9 +293,8 @@ When(/^(?:I|we) discard the message$/, async function () {
   const page = this.page;
   await page.locator('#taskmenu a.mail').click();
   const discard = page.locator('.ui-dialog .ui-dialog-buttonset button.discard');
-  if (await discard.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
-    await h.act(page, () => discard.click());
-  }
+  // The webmail asks only when the message has changes: webship-js's ifShown waits the lookup length for the question.
+  await ifShown(discard, this, (button) => h.act(page, () => button.click()));
   await page.locator('#messagelist').waitFor({ state: 'attached', timeout: h.budget(this) }).catch(async () => {
     throw friendly({ message: `The mail did not come back after the message was discarded: ${await h.pageSummary(this)}.`, hint: 'The webmail asks whether to discard a message with changes; "Discard" leaves it.' });
   });

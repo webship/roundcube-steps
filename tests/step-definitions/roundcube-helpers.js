@@ -12,16 +12,33 @@
 // pack adds to every page records each one as it comes, so a step reads it even when it is gone.
 
 const path = require('path');
-const { gotoUrl, friendly, onNewPage } = require('webship-js/tests/step-definitions/webship');
+const { gotoUrl, friendly, onNewPage, waitBudget, readUntil, smartSettle } = require('webship-js/tests/step-definitions/webship');
+
+// The World of the scenario that runs now (set by the pack's Before hook), for the configured wait lengths of the
+// helpers that are given a page only.
+let current = null;
+
+/** Keep the World of the scenario that runs now. */
+function setWorld(world) {
+  current = world;
+}
+
+/**
+ * A configured wait length, in milliseconds: webship-js's waitBudget (WEBSHIP_WAIT_<KIND>, then
+ * worldParameters.timeouts.<kind> of cucumber.js) for the scenario that runs now. `lookup`: something that shows
+ * only sometimes; `step`: an assertion; `page`: a page that loads and goes quiet.
+ */
+function length(kind) {
+  return waitBudget(current, kind);
+}
 
 // ---------------------------------------------------------------------------
 // Budgets and text
 // ---------------------------------------------------------------------------
 
-/** The per-assertion wait budget: `minWaitTime.page` from cucumber.js, at least 10 seconds. */
+/** The per-assertion wait budget: webship-js's waitBudget(world, 'step') (worldParameters.timeouts.step, 10 s). */
 function budget(world) {
-  const page = Number(world && world.parameters && world.parameters.minWaitTime && world.parameters.minWaitTime.page) || 0;
-  return Math.max(10000, page * 3);
+  return waitBudget(world, 'step');
 }
 
 function clean(text) {
@@ -74,8 +91,6 @@ function shown(url) {
 // Pages and the webmail's signals
 // ---------------------------------------------------------------------------
 
-const CUT = /ERR_NETWORK_CHANGED|ERR_CONNECTION_RESET|ERR_CONNECTION_CLOSED|ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE|chrome-error:\/\/chromewebdata|ERR_ABORTED|frame was detached/;
-
 /** Is the webmail of a page or a frame quiet: loaded, no request of its own running, no "Loading..." message? */
 const QUIET = () => document.readyState === 'complete'
   && !(window.rcmail && window.rcmail.busy)
@@ -83,7 +98,7 @@ const QUIET = () => document.readyState === 'complete'
 
 /** Wait until the page and its frames are quiet. */
 async function settle(page, timeout) {
-  const limit = timeout || 15000;
+  const limit = timeout || length('page');
   await page.waitForLoadState('load', { timeout: limit }).catch(() => {});
   await page.waitForFunction(QUIET, null, { timeout: limit, polling: 100 }).catch(() => {});
   for (const frame of page.frames()) {
@@ -92,37 +107,28 @@ async function settle(page, timeout) {
   }
 }
 
-/** Open an address and wait for the page to be quiet; a cut connection (the machine's network changed) goes again. */
+/**
+ * Open an address with webship-js's gotoUrl (friendly errors; one more load when the machine's network changed) and
+ * wait for the page to be quiet.
+ */
 async function openIn(page, url, timeout) {
-  const deadline = Date.now() + 30000;
-  let response = null;
-  for (;;) {
-    try {
-      response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeout || 60000 });
-      break;
-    } catch (err) {
-      if (!CUT.test(String(err && err.message)) || Date.now() > deadline) {
-        await gotoUrl(page, url);
-        break;
-      }
-      await page.waitForTimeout(1000);
-    }
-  }
+  await gotoUrl(page, url);
   await settle(page, timeout);
-  return response;
 }
 
+/** Open an address of the webmail; `world.__lastStatus` is the status of the page's document (webship-js records it). */
 async function open(world, url) {
-  const response = await openIn(world.page, url, budget(world) * 3);
-  world.__lastStatus = response ? response.status() : null;
-  return response;
+  await openIn(world.page, url, waitBudget(world, 'page'));
+  world.__lastStatus = world._lastResponseStatus || null;
 }
 
 /** Run what sends a form, a click or a key, then wait for the page to be quiet again. */
 async function act(page, fn, timeout) {
   await fn();
-  await page.waitForTimeout(150);
-  await settle(page, timeout || 30000);
+  // The request the action sends starts first (webship-js's settle: no request in flight, the page quiet), then the
+  // webmail's own signals go.
+  await smartSettle(page, length('lookup'));
+  await settle(page, timeout || length('page'));
 }
 
 /**
@@ -130,19 +136,15 @@ async function act(page, fn, timeout) {
  * no hint of its own, how long the step waited).
  */
 async function eventually(page, read, check, explain, timeout) {
-  const limit = timeout || 10000;
-  const deadline = Date.now() + limit;
-  let value;
-  for (;;) {
-    value = await read().catch(() => undefined);
-    if (value !== undefined && check(value)) return value;
-    if (Date.now() > deadline) {
-      const why = await explain(value);
-      if (!why.hint) why.hint = `The step read the page again for ${Math.round(limit / 1000)} seconds; the webmail answers a request in its own time, and a step waits for it.`;
-      throw friendly(why);
-    }
-    await page.waitForTimeout(150);
-  }
+  const limit = timeout || length('step');
+  const passes = (value) => value !== undefined && check(value);
+  // webship-js's readUntil: reads until the check holds (a read that throws counts as "not yet"), bounded by the
+  // step's time limit, and gives the last value read.
+  const value = await readUntil(current, read, passes, limit);
+  if (passes(value)) return value;
+  const why = await explain(value);
+  if (!why.hint) why.hint = `The step read the page again for ${Math.round(limit / 1000)} seconds; the webmail answers a request in its own time, and a step waits for it.`;
+  throw friendly(why);
 }
 
 /** The task and action of the page: "mail", "compose", "addressbook", "settings/folders", "login". */
@@ -285,7 +287,7 @@ async function submitLogin(world, username, password) {
   ]);
   await settle(page, budget(world));
   if (/_task=(mail|addressbook|settings)/.test(page.url()) && await page.locator('#rcmloginuser').count() === 0) return { ok: true, said: [] };
-  const said = await eventually(page, () => messages(page), (m) => m.length > 0, async () => ({ message: '' }), 5000).catch(() => []);
+  const said = await eventually(page, () => messages(page), (m) => m.length > 0, async () => ({ message: '' }), length('lookup')).catch(() => []);
   return { ok: false, said: (said || []).map((m) => m.text) };
 }
 
@@ -635,6 +637,8 @@ async function selectMessage(world, subject) {
 }
 
 module.exports = {
+  setWorld,
+  length,
   budget,
   clean,
   same,

@@ -12,6 +12,7 @@ const { Before, After, AfterAll } = require('@cucumber/cucumber');
 const h = require('./roundcube-helpers');
 
 Before(async function () {
+  h.setWorld(this);
   this.mailCleanup = [];
   this.__rcAccount = null;
   if (this.page) await h.recordMessages(this.page);
