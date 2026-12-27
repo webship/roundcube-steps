@@ -134,6 +134,9 @@ module.exports = {
       mail: { trash: 'Trash', sent: 'Sent', drafts: 'Drafts' },
       // The waits webship-js adds around each page, scenario and step (milliseconds).
       minWaitTime: { page: 3000, before_scenario: 0, after_scenario: 0, before_step: 0, after_step: 0 },
+      // How long the steps wait (milliseconds, webship-js's waitBudget): `step` for an assertion, `page` for a page
+      // that loads and goes quiet, `lookup` for something that shows only sometimes. WEBSHIP_WAIT_<KIND> changes one.
+      timeouts: { lookup: 5000, step: 10000, page: 30000 },
       // Each account logs in with its address.
       users: {
         alice: { username: 'alice@example.com', password: 'dD.123123ddd', email: 'alice@example.com', name: 'Alice Test' },
@@ -143,6 +146,8 @@ module.exports = {
   },
 };
 ```
+
+The pack needs webship-js 2.0.23 or later: its waits are webship-js's `waitBudget`, `readUntil`, `ifShown` and `smartSettle`.
 
 **4. A first feature**, `tests/features/first-run.feature`:
 
